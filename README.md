@@ -9,6 +9,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license"></a>
   <a href="https://www.npmjs.com/package/browser-cognition-mcp"><img src="https://img.shields.io/badge/npm-browser--cognition--mcp-111111?style=flat-square" alt="npm"></a>
+  <a href="https://github.com/hrshx3o5o6/brocogni"><img src="https://img.shields.io/github/stars/hrshx3o5o6/brocogni?style=flat-square&label=stars&color=111111" alt="GitHub stars"></a>
 </p>
 
 ---
