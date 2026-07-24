@@ -3,6 +3,8 @@ import type { SemanticNode, SemanticPageState } from "../types/schema.js";
 function isNodeModified(oldNode: SemanticNode, newNode: SemanticNode): boolean {
   if (oldNode.visible !== newNode.visible) return true;
   if (oldNode.enabled !== newNode.enabled) return true;
+  if (oldNode.role !== newNode.role) return true;
+  if (oldNode.name !== newNode.name) return true;
   
   // Check attributes
   const oldKeys = Object.keys(oldNode.attributes);

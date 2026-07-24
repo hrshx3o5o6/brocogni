@@ -23,6 +23,47 @@ function serializeYaml(block: ServerBlock): string {
   return `mcp_servers:\n  brocogni:\n    command: ${JSON.stringify(block.command)}\n    args: [${args}]\n`;
 }
 
+/**
+ * Merge a server block into a JSON mcp config file, preserving any siblings.
+ * Shared by every JSON-based client writer to avoid per-client duplication.
+ */
+export function writeJsonConfig(cp: string, serverKey: string, block: ServerBlock): boolean {
+  if (!cp) return false;
+  const dir = path.dirname(cp);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  let config: any = {};
+  if (fs.existsSync(cp)) {
+    try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
+    catch { /* will overwrite */ }
+  }
+  if (!config.mcpServers) config.mcpServers = {};
+  config.mcpServers[serverKey] = block;
+  fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
+  return true;
+}
+
+/**
+ * Merge a server block into an OpenCode config (config.mcp shape), preserving siblings.
+ */
+export function writeOpencodeConfig(cp: string, serverKey: string, block: ServerBlock): boolean {
+  if (!cp) return false;
+  const dir = path.dirname(cp);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  let config: any = {};
+  if (fs.existsSync(cp)) {
+    try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
+    catch { /* will overwrite */ }
+  }
+  if (!config.mcp) config.mcp = {};
+  config.mcp[serverKey] = {
+    type: "local",
+    command: [block.command, ...block.args]
+  };
+  if (!config.$schema) config.$schema = "https://opencode.ai/config.json";
+  fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
+  return true;
+}
+
 const CLIENTS: ClientDef[] = [
   {
     id: "antigravity",
@@ -34,21 +75,7 @@ const CLIENTS: ClientDef[] = [
     ),
     configPath: () => path.join(os.homedir(), ".gemini", "config", "mcp_config.json"),
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcpServers) config.mcpServers = {};
-      config.mcpServers[this.serverKey()] = block;
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeJsonConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => null,
   },
   {
@@ -58,21 +85,7 @@ const CLIENTS: ClientDef[] = [
     isActive: () => !!process.env.CURSOR_TRACE_ID,
     configPath: () => path.join(os.homedir(), ".cursor", "mcp.json"),
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcpServers) config.mcpServers = {};
-      config.mcpServers[this.serverKey()] = block;
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeJsonConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => null,
   },
   {
@@ -85,21 +98,7 @@ const CLIENTS: ClientDef[] = [
     ),
     configPath: () => path.join(os.homedir(), ".codeium", "windsurf", "mcp_config.json"),
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcpServers) config.mcpServers = {};
-      config.mcpServers[this.serverKey()] = block;
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeJsonConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => null,
   },
   {
@@ -127,21 +126,7 @@ const CLIENTS: ClientDef[] = [
       return null;
     },
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcpServers) config.mcpServers = {};
-      config.mcpServers[this.serverKey()] = block;
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeJsonConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => "Restart Claude Desktop to pick up the new server.",
   },
   {
@@ -155,21 +140,7 @@ const CLIENTS: ClientDef[] = [
     isActive: () => !!process.env.CLAUDE_CODE,
     configPath: () => path.join(os.homedir(), ".claude", "settings.json"),
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcpServers) config.mcpServers = {};
-      config.mcpServers[this.serverKey()] = block;
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeJsonConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => null,
   },
   {
@@ -196,26 +167,7 @@ const CLIENTS: ClientDef[] = [
       return path.join(globalDir, "config.json");
     },
     serverKey: () => "brocogni",
-    write(block) {
-      const cp = this.configPath();
-      if (!cp) return false;
-      const dir = path.dirname(cp);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      let config: any = {};
-      if (fs.existsSync(cp)) {
-        try { config = JSON.parse(fs.readFileSync(cp, "utf8")); }
-        catch { /* will overwrite */ }
-      }
-      if (!config.mcp) config.mcp = {};
-      config.mcp[this.serverKey()] = {
-        type: "local",
-        command: [block.command, ...block.args]
-      };
-      // Preserve $schema if present
-      if (!config.$schema) config.$schema = "https://opencode.ai/config.json";
-      fs.writeFileSync(cp, JSON.stringify(config, null, 2), "utf8");
-      return true;
-    },
+    write(block) { const cp = this.configPath(); return cp ? writeOpencodeConfig(cp, this.serverKey(), block) : false; },
     extraInstructions: () => null,
   },
   {

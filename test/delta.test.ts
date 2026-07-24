@@ -53,3 +53,32 @@ test("computeDelta accurately identifies added, removed, and modified nodes", ()
   assert.strictEqual(delta.modified[0].id, "3");
   assert.strictEqual(delta.modified[0].attributes.expanded, "true");
 });
+
+test("computeDelta detects role and name changes as modifications", () => {
+  const oldState: SemanticPageState = {
+    summary: { url: "", title: "", capturedAt: "", nodeCount: 2, actionableCount: 2 },
+    nodes: [
+      createMockNode("1", "Submit"),
+      createMockNode("2", "Menu")
+    ]
+  };
+
+  // Same backend ids, but role/name changed — the "self-healing" diff must catch these.
+  const renamed = createMockNode("1", "Save");      // name changed
+  renamed.role = "button";
+  const reroled = createMockNode("2", "Menu");      // role changed
+  reroled.role = "menuitem";
+
+  const newState: SemanticPageState = {
+    summary: { url: "", title: "", capturedAt: "", nodeCount: 2, actionableCount: 2 },
+    nodes: [renamed, reroled]
+  };
+
+  const delta = computeDelta(oldState, newState);
+
+  assert.strictEqual(delta.added.length, 0);
+  assert.strictEqual(delta.removed.length, 0);
+  assert.strictEqual(delta.modified.length, 2);
+  assert.ok(delta.modified.some((n) => n.id === "1" && n.name === "Save"));
+  assert.ok(delta.modified.some((n) => n.id === "2" && n.role === "menuitem"));
+});
