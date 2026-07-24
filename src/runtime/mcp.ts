@@ -50,6 +50,7 @@ const service = new BrowserCognitionService();
 
 let browserInstance: Browser | null = null;
 let pageInstance: Page | null = null;
+let browserReadyPromise: Promise<Page> | null = null;
 let lastState: SemanticPageState | null = null;
 let previousState: SemanticPageState | null = null;
 let isCdpMode = false;
@@ -84,37 +85,43 @@ async function tryConnectCDP(): Promise<Page | null> {
 
 async function getOrCreatePage(): Promise<Page> {
   if (pageInstance) return pageInstance;
+  if (browserReadyPromise) return browserReadyPromise;
 
-  // Try connecting to an existing Chrome instance first
-  if (!browserInstance) {
-    const cdpPage = await tryConnectCDP();
-    if (cdpPage) return cdpPage;
-  }
-
-  // Fall back to launching a fresh browser
-  try {
+  browserReadyPromise = (async () => {
+    // Try connecting to an existing Chrome instance first
     if (!browserInstance) {
-      try {
-        browserInstance = await chromium.launch({ headless: false });
-      } catch {
+      const cdpPage = await tryConnectCDP();
+      if (cdpPage) return cdpPage;
+    }
+
+    // Fall back to launching a fresh browser
+    try {
+      if (!browserInstance) {
         try {
-          browserInstance = await chromium.launch({ headless: true });
-        } catch (err: any) {
-          console.error("\n🚨 [Browser Cognition] Failed to launch Playwright Chromium.");
-          console.error("   Please ensure Playwright browser binaries are installed by running:");
-          console.error("   npx playwright install chromium\n");
-          throw err;
+          browserInstance = await chromium.launch({ headless: false });
+        } catch {
+          try {
+            browserInstance = await chromium.launch({ headless: true });
+          } catch (err: any) {
+            console.error("\n🚨 [Browser Cognition] Failed to launch Playwright Chromium.");
+            console.error("   Please ensure Playwright browser binaries are installed by running:");
+            console.error("   npx playwright install chromium\n");
+            throw err;
+          }
         }
       }
+      if (!pageInstance) {
+        const ctx = browserInstance.contexts()[0] || await browserInstance.newContext();
+        pageInstance = await ctx.newPage();
+      }
+      return pageInstance;
+    } catch (e: any) {
+      browserReadyPromise = null; // Allow retry on next call
+      throw new Error(`Failed to initialize browser session: ${e?.message || String(e)}. Make sure to run 'npx playwright install chromium' first.`);
     }
-    if (!pageInstance) {
-      const ctx = browserInstance.contexts()[0] || await browserInstance.newContext();
-      pageInstance = await ctx.newPage();
-    }
-    return pageInstance;
-  } catch (e: any) {
-    throw new Error(`Failed to initialize browser session: ${e?.message || String(e)}. Make sure to run 'npx playwright install chromium' first.`);
-  }
+  })();
+
+  return browserReadyPromise;
 }
 
 async function listPages(): Promise<Array<{ index: number; title: string; url: string }>> {
@@ -294,6 +301,13 @@ const TOOLS = [
     }
   }
 ];
+
+// Pre-warm browser at startup so first tool call doesn't force user to wait
+getOrCreatePage().then(() => {
+  console.error("[Brocogni] Browser ready.");
+}).catch((e: any) => {
+  console.error(`[Brocogni] Browser pre-warm failed: ${e?.message || String(e)}`);
+});
 
 const rl = readline.createInterface({
   input: process.stdin,
