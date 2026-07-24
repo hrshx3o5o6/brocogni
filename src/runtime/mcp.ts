@@ -424,9 +424,10 @@ async function executeTool(name: string, args: any): Promise<string> {
   switch (name) {
     case "browser_navigate": {
       const page = await getOrCreatePage();
-      await page.goto(args.url, { waitUntil: "networkidle", timeout: 30000 });
-      // Wait a bit for JS rendering
-      await page.waitForTimeout(3000);
+      await page.goto(args.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+      // Best-effort: wait for load but don't force it (SSE/WebSocket pages never idle)
+      await page.waitForLoadState("load", { timeout: 3000 }).catch(() => {});
+      console.error(`[Brocogni] Navigated to ${page.url()}`);
       return JSON.stringify({ success: true, url: page.url() });
     }
 
