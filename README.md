@@ -133,6 +133,19 @@ Pricing based on Claude Sonnet 4 ($3/M input, $15/M output).
 @playwright/mcp gives the LLM raw data and says "figure it out."
 Brocogni gives the LLM understanding and says "here's what to do."
 
+### Reproduce it
+
+A runnable signal-density benchmark ships in the repo (no LLM or API key needed):
+
+```bash
+npm run build
+node benchmark/signal-density.mjs
+# or pass your own URLs:
+node benchmark/signal-density.mjs https://example.com https://news.ycombinator.com
+```
+
+It drives the real MCP server and prints, per page, the raw DOM/interactive element counts a naive agent must parse versus Brocogni's semantic node count, with the compression ratio and the share of nodes that are actionable and carry pre-computed selectors.
+
 ---
 
 ## Install
@@ -170,16 +183,17 @@ Zero setup -- reads `opencode.json` automatically.
 | Tool | What it does |
 |---|---|
 | `browser_navigate` | Open a URL |
-| `browser_observe` | Compile page into semantic node map |
-| `browser_find_targets` | Search by role, name, or purpose |
-| `browser_get_selector_plan` | Get primary + fallback selectors |
-| `browser_act` | Click, fill, or hover |
-| `browser_verify` | Preflight: visible, enabled, compatible |
-| `browser_delta` | Diff two page states |
-| `browser_screenshot` | Capture viewport as PNG |
-| `browser_evaluate` | Run JS in page context |
+| `browser_observe` | Compile the page into a semantic node map (caches state) |
+| `browser_find_targets` | Search observed nodes by role, name, or enabled state |
+| `browser_get_selector_plan` | Get primary + healed fallback selectors for a node |
+| `browser_act` | Click, fill, or hover a node by ID |
+| `browser_verify` | Preflight a node: visible, enabled, action-compatible |
+| `browser_delta` | Diff two observed page states |
+| `browser_screenshot` | Capture the viewport as a base64 PNG |
+| `browser_evaluate` | Run JS in the page context |
+| `browser_list_pages` | List open tabs (index, title, URL) |
+| `browser_use_page` | Switch the active tab by index |
 | `browser_save_cookies` | Persist session cookies |
-| `browser_info` | Page URL, title, iframe count |
 
 Also exposes a `write-robust-playwright-script` prompt that teaches agents how to use these tools effectively.
 

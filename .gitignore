@@ -11,6 +11,7 @@ dist/
 examples/*.json
 examples/*.png
 skills
-benchmark/
+benchmark/*
+!benchmark/signal-density.mjs
 frontend/
 .agent-ver/
