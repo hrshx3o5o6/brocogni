@@ -427,13 +427,20 @@ async function executeTool(name: string, args: any): Promise<string> {
       await page.goto(args.url, { waitUntil: "domcontentloaded", timeout: 30000 });
       // Best-effort: wait for load but don't force it (SSE/WebSocket pages never idle)
       await page.waitForLoadState("load", { timeout: 3000 }).catch(() => {});
+      // Let client-rendered SPAs paint; bounded so it can't hang like the old unbounded networkidle did
+      await page.waitForLoadState("networkidle", { timeout: 2000 }).catch(() => {});
       console.error(`[Brocogni] Navigated to ${page.url()}`);
       return JSON.stringify({ success: true, url: page.url() });
     }
 
     case "browser_observe": {
       const page = await getOrCreatePage();
-      const response = await service.observePage(page, args);
+      let response = await service.observePage(page, args);
+      if (response.state.nodes.length === 0) {
+        // Late-hydrating page: give it a moment and observe once more
+        await page.waitForTimeout(400);
+        response = await service.observePage(page, args);
+      }
       previousState = lastState;
       lastState = response.state;
       return JSON.stringify({ success: true, message: "Page observed and state cached." });
